@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Memory Matching Game</title>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; display: flex; flex-direction: column; align-items: center; background-color: #f4f4f4; }
+        
+        #gameHeader { text-align: center; margin: 20px 0; }
+        
+        /* The Grid [cite: 37-38] */
+        #gameBoard { 
+            width: 400px; 
+            display: flex; 
+            flex-wrap: wrap; 
+            justify-content: center;
+            perspective: 1000px; 
+        }
+
+        /* Card Styles [cite: 42-57] */
+        .card {
+            width: 80px;
+            height: 80px;
+            margin: 5px;
+            background-color: #333;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 40px;
+            color: #fff;
+            cursor: pointer;
+            border-radius: 8px;
+            user-select: none;
+            transition: transform 0.4s;
+        }
+
+        /* Flipped state [cite: 58-61] */
+        .card.flipped {
+            background-color: #fff;
+            color: #333;
+            transform: rotateY(180deg);
+            cursor: default;
+        }
+
+        #winMessage {
+            display: none;
+            text-align: center;
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+            position: absolute;
+            top: 50%;
+        }
+
+        button { padding: 10px 20px; cursor: pointer; background: #333; color: white; border: none; border-radius: 5px; }
+    </style>
+</head>
+<body>
+
+    <div id="gameHeader">
+        <h2>Memory Matching Game</h2>
+        <p>Moves: <span id="moves">0</span></p>
+        <p>Time: <span id="timer">0</span> seconds</p>
+    </div>
+
+    <div id="gameBoard"></div>
+
+    <div id="winMessage">
+        <h2>You Win!</h2>
+        <p>Great job completing the puzzle.</p>
+        <button onclick="location.reload()">Play Again</button>
+    </div>
+
+    <audio id="matchSound" src="match.mp3"></audio>
+    <audio id="wrongSound" src="wrong.mp3"></audio>
+
+    <script>
+        $(document).ready(function() {
+            // 1. Setup our icons (8 pairs for a 4x4 grid) [cite: 64]
+            const icons = ['🍎', '🍌', '🍇', '🍓', '🥑', '🍒', '🍍', '🍊'];
+            let deck = [...icons, ...icons];
+            let flippedCards = [];
+            let moves = 0;
+            let matchedPairs = 0;
+            let timerStarted = false;
+            let seconds = 0;
+            let timerInterval;
+
+            // 2. Shuffle the deck [cite: 65]
+            deck.sort(() => Math.random() - 0.5);
+
+            // 3. Put cards on the board [cite: 63]
+            deck.forEach(icon => {
+                $('#gameBoard').append(`<div class="card" data-icon="${icon}">?</div>`);
+            });
+
+            // 4. Click Logic [cite: 66-68]
+            $('.card').on('click', function() {
+                let currentCard = $(this);
+
+                // Ignore if: 2 cards are already open, or this card is already flipped
+                if (flippedCards.length === 2 || currentCard.hasClass('flipped')) return;
+
+                // Start timer on the very first click [cite: 74]
+                if (!timerStarted) {
+                    timerStarted = true;
+                    timerInterval = setInterval(() => {
+                        seconds++;
+                        $('#timer').text(seconds);
+                    }, 1000);
+                }
+
+                // Show the card
+                currentCard.addClass('flipped').text(currentCard.data('icon'));
+                flippedCards.push(currentCard);
+
+                // 5. Check for matches [cite: 69-71]
+                if (flippedCards.length === 2) {
+                    moves++;
+                    $('#moves').text(moves);
+
+                    let card1 = flippedCards[0];
+                    let card2 = flippedCards[1];
+
+                    if (card1.data('icon') === card2.data('icon')) {
+                        // It's a match!
+                        $('#matchSound')[0].play();
+                        matchedPairs++;
+                        flippedCards = [];
+
+                        // Check if the game is over [cite: 75-77]
+                        if (matchedPairs === icons.length) {
+                            clearInterval(timerInterval);
+                            $('#winMessage').fadeIn();
+                        }
+                    } else {
+                        // Not a match: Play sound and flip back after 1 sec delay [cite: 25, 26]
+                        $('#wrongSound')[0].play();
+                        setTimeout(() => {
+                            card1.removeClass('flipped').text('?');
+                            card2.removeClass('flipped').text('?');
+                            flippedCards = [];
+                        }, 1000);
+                    }
+                }
+            });
+        });
+    </script>
+</body>
+</html>
